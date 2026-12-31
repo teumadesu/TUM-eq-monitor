@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TUM EARTHQUAKE MONITOR</title>
+<style>
+:root{color-scheme:dark;font-family:Arial,"Noto Sans JP",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#101820;color:#edf3f7}
+header{padding:18px 20px;background:#172633;border-bottom:1px solid #304452}
+h1{font-size:20px;margin:0 0 5px}
+small{color:#9fb1bd}
+main{max-width:1000px;margin:auto;padding:16px;display:grid;gap:14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{background:#192832;border:1px solid #304550;border-radius:10px;padding:16px;min-width:0}
+.card h2{font-size:14px;color:#a9bfcc;margin:0 0 12px;font-weight:600}
+.value{font-size:30px;font-weight:700;overflow-wrap:anywhere}
+.unit{font-size:13px;color:#a9bfcc;margin-left:4px}
+.status{display:flex;gap:8px;align-items:center;font-size:14px}
+.dot{width:9px;height:9px;border-radius:50%;background:#e0a33b}
+.dot.on{background:#45c58a}
+canvas{width:100%;height:220px;display:block}
+.meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.meta div{font-size:13px;color:#a9bfcc}
+.meta strong{display:block;color:#edf3f7;font-size:16px;margin-top:4px;overflow-wrap:anywhere}
+.warning{font-size:12px;color:#e7c778;line-height:1.6}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.value{font-size:27px}canvas{height:180px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>TUM EARTHQUAKE MONITOR</h1>
+  <small>V2.8 / リアルタイム観測モニター</small>
+</header>
+<main>
+  <section class="card">
+    <div class="status"><span class="dot" id="connectionDot"></span><span id="connectionText">Firebase接続確認中</span></div>
+    <small id="updated">データ待機中</small>
+  </section>
+  <section class="grid">
+    <div class="card">
+      <h2>震度参考推定</h2>
+      <div class="value" id="intensity">--</div>
+      <div class="warning">※正式な計測震度ではない参考値。防災判断には使用しないでください。</div>
+    </div>
+    <div class="card">
+      <h2>合成加速度</h2>
+      <div class="value"><span id="vibration">--</span><span class="unit">g</span></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>リアルタイム波形（合成加速度）</h2>
+    <canvas id="wave"></canvas>
+  </section>
+  <section class="card">
+    <h2>加速度</h2>
+    <div class="meta">
+      <div>X軸<strong><span id="ax">--</span> g</strong></div>
+      <div>Y軸<strong><span id="ay">--</span> g</strong></div>
+      <div>Z軸<strong><span id="az">--</span> g</strong></div>
+      <div>水平最大<strong><span id="peak">--</span> g</strong></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>機器・通信情報</h2>
+    <div class="meta">
+      <div>センサー<strong id="sensor">--</strong></div>
+      <div>受信パケット<strong id="packets">--</strong></div>
+      <div>受信間隔<strong id="interval">--</strong></div>
+      <div>ファームウェア<strong id="version">--</strong></div>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
+
+// Firebase Console > Project settings > General > Your apps の設定を入力
+const firebaseConfig = {
+  apiKey: "ここにFirebaseのWeb APIキー",
+  authDomain: "aaaa-a5701.firebaseapp.com",
+  databaseURL: "https://aaaa-a5701-default-rtdb.firebaseio.com",
+  projectId: "aaaa-a5701",
+  appId: "ここにWebアプリのApp ID"
+};
+
+const $ = id => document.getElementById(id);
+const canvas = $("wave");
+const ctx = canvas.getContext("2d");
+
+function drawWave(values) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = Math.round(w*dpr);
+  canvas.height = Math.round(h*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  ctx.strokeStyle = "#344b59";
+  ctx.lineWidth = 1;
+  for(let i=0;i<5;i++){
+    const y = 10 + i*(h-20)/4;
+    ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();
+  }
+  if(!Array.isArray(values) || values.length<2) return;
+  const max = Math.max(0.01,...values.map(v=>Math.abs(Number(v)||0)));
+  ctx.strokeStyle = "#45c7df";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  values.forEach((v,i)=>{
+    const x = i*(w-8)/(values.length-1)+4;
+    const y = h/2 - (Number(v)||0)/max*(h*0.42);
+    if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+}
+
+function showData(data) {
+  if(!data) {
+    $("connectionText").textContent = "Firebase接続中・データ未受信";
+    $("connectionDot").className = "dot";
+    return;
+  }
+  const a = data.acceleration || {};
+  const intensity = data.intensity || {};
+  $("intensity").textContent = intensity.text ?? "--";
+  $("vibration").textContent = Number(a.vibration_g ?? 0).toFixed(4);
+  $("ax").textContent = Number(a.x_g ?? 0).toFixed(4);
+  $("ay").textContent = Number(a.y_g ?? 0).toFixed(4);
+  $("az").textContent = Number(a.z_g ?? 0).toFixed(4);
+  $("peak").textContent = Number(a.peak_horizontal_g ?? 0).toFixed(4);
+  $("sensor").textContent = data.sensor_received ? "受信中" : "待機中";
+  $("packets").textContent = data.packet_count ?? "--";
+  $("interval").textContent = data.sensor_interval_ms != null ? data.sensor_interval_ms+" ms" : "--";
+  $("version").textContent = data.version ?? "--";
+  $("updated").textContent = "ESP32稼働時間: "+(data.uptime_ms ?? "--")+" ms";
+  $("connectionText").textContent = data.connected && data.sensor_received ? "データ受信中" : "ESP32またはセンサーを確認";
+  $("connectionDot").className = data.connected && data.sensor_received ? "dot on" : "dot";
+  drawWave(data.waveform?.values || []);
+}
+
+async function start() {
+  try {
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    await signInAnonymously(auth);
+    const db = getDatabase(app);
+    onValue(ref(db,"monitor/latest"), snap => showData(snap.val()), err => {
+      $("connectionText").textContent = "読み取りエラー: "+err.message;
+      $("connectionDot").className = "dot";
+    });
+  } catch(err) {
+    $("connectionText").textContent = "Firebase設定・認証エラー: "+err.message;
+    $("connectionDot").className = "dot";
+  }
+}
+window.addEventListener("resize",()=>drawWave([]));
+start();
+</script>
+</body>
+</html>
