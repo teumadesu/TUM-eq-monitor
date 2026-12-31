@@ -3,7 +3,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TUM EARTHQUAKE MONITOR</title>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -11,27 +11,24 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
   background: #101820;
-  color: #f2f5f7;
-  font-family: Arial, "Meiryo", sans-serif;
+  color: #eee;
+  font-family: Arial, Meiryo, sans-serif;
 }
 
 header {
+  padding: 18px 22px;
   background: #172633;
   border-bottom: 2px solid #2685bd;
-  padding: 17px 22px;
 }
 
 header h1 {
   margin: 0;
   font-size: 21px;
-  letter-spacing: 1px;
 }
 
 header p {
@@ -42,32 +39,32 @@ header p {
 
 main {
   max-width: 1200px;
-  margin: auto;
   padding: 18px;
+  margin: auto;
 }
 
 .statusbar {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 16px;
+  margin-bottom: 15px;
 }
 
 .status {
   background: #1c2c39;
   border: 1px solid #344957;
   padding: 10px 14px;
-  border-radius: 5px;
+  border-radius: 4px;
   font-size: 13px;
 }
 
-.indicator {
+.dot {
   display: inline-block;
   width: 9px;
   height: 9px;
   border-radius: 50%;
   background: #777;
-  margin-right: 7px;
+  margin-right: 6px;
 }
 
 .green { background: #28c76f; }
@@ -83,43 +80,42 @@ main {
 .panel {
   background: #1a2935;
   border: 1px solid #344957;
-  border-radius: 6px;
+  border-radius: 5px;
   padding: 17px;
   min-width: 0;
 }
 
 .panel h2 {
-  margin: 0 0 15px;
   font-size: 15px;
   color: #b9d9ed;
   border-bottom: 1px solid #344957;
   padding-bottom: 10px;
+  margin: 0 0 15px;
 }
 
 .intensity {
-  font-size: 65px;
-  font-weight: bold;
   text-align: center;
-  padding: 15px 0;
-  color: #fff;
+  font-size: 66px;
+  font-weight: bold;
+  padding: 15px;
 }
 
-.intensity-label {
+.center {
   text-align: center;
-  color: #aabac7;
-  font-size: 13px;
+  color: #9fb1be;
+  font-size: 12px;
 }
 
 .values {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
 .value {
   background: #111e28;
   padding: 13px;
-  border-radius: 5px;
+  border-radius: 4px;
 }
 
 .value span {
@@ -130,30 +126,28 @@ main {
 
 .value strong {
   display: block;
-  font-size: 23px;
+  font-size: 22px;
   margin-top: 7px;
   overflow-wrap: anywhere;
 }
 
 .unit {
   font-size: 12px;
-  color: #aabac7;
-  margin-left: 3px;
+  color: #9fb1be;
 }
 
 canvas {
   width: 100%;
-  height: 230px;
+  height: 250px;
   display: block;
   background: #101a23;
   border: 1px solid #344957;
-  border-radius: 4px;
 }
 
 .info {
   font-size: 13px;
-  line-height: 2;
-  color: #c4d0d8;
+  line-height: 2.1;
+  overflow-wrap: anywhere;
 }
 
 .error {
@@ -164,23 +158,15 @@ canvas {
 
 footer {
   text-align: center;
-  padding: 22px;
   color: #728491;
+  padding: 25px;
   font-size: 11px;
 }
 
-@media (max-width: 650px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
-
-  header h1 {
-    font-size: 17px;
-  }
-
-  .intensity {
-    font-size: 55px;
-  }
+@media(max-width:650px) {
+  .grid { grid-template-columns: 1fr; }
+  header h1 { font-size: 17px; }
+  .intensity { font-size: 55px; }
 }
 </style>
 </head>
@@ -194,102 +180,106 @@ footer {
 
 <main>
 
-  <div class="statusbar">
-    <div class="status">
-      <span class="indicator" id="firebaseIndicator"></span>
-      Firebase：<span id="firebaseStatus">接続待機</span>
-    </div>
-
-    <div class="status">
-      <span class="indicator" id="deviceIndicator"></span>
-      ESP32：<span id="deviceStatus">不明</span>
-    </div>
-
-    <div class="status">
-      <span class="indicator" id="sensorIndicator"></span>
-      センサー：<span id="sensorStatus">不明</span>
-    </div>
+<div class="statusbar">
+  <div class="status">
+    <span class="dot" id="firebaseDot"></span>
+    Firebase：<span id="firebaseStatus">接続待機</span>
   </div>
 
-  <div class="grid">
-
-    <section class="panel">
-      <h2>推定震度</h2>
-      <div class="intensity" id="intensity">--</div>
-      <div class="intensity-label">ESP32による推定値・公式震度ではありません</div>
-    </section>
-
-    <section class="panel">
-      <h2>加速度</h2>
-      <div class="values">
-        <div class="value">
-          <span>X軸</span>
-          <strong id="ax">--</strong>
-        </div>
-        <div class="value">
-          <span>Y軸</span>
-          <strong id="ay">--</strong>
-        </div>
-        <div class="value">
-          <span>Z軸</span>
-          <strong id="az">--</strong>
-        </div>
-        <div class="value">
-          <span>水平合成</span>
-          <strong id="horizontal">--</strong>
-        </div>
-        <div class="value">
-          <span>振動値</span>
-          <strong id="vibration">--</strong>
-        </div>
-        <div class="value">
-          <span>最大加速度</span>
-          <strong id="peak">--</strong>
-        </div>
-      </div>
-    </section>
-
-    <section class="panel" style="grid-column: 1 / -1;">
-      <h2>加速度波形</h2>
-      <canvas id="waveform"></canvas>
-    </section>
-
-    <section class="panel">
-      <h2>観測情報</h2>
-      <div class="info">
-        デバイス：<span id="deviceName">--</span><br>
-        バージョン：<span id="version">--</span><br>
-        受信データ数：<span id="packets">--</span><br>
-        稼働時間：<span id="uptime">--</span><br>
-        センサー間隔：<span id="interval">--</span><br>
-        最終更新：<span id="lastUpdate">--</span>
-      </div>
-    </section>
-
-    <section class="panel">
-      <h2>通信情報</h2>
-      <div class="info">
-        Firebase：Realtime Database<br>
-        データパス：/monitor/latest<br>
-        認証：匿名認証<br>
-        最終通信：<span id="communication">未受信</span><br>
-        <div class="error" id="error"></div>
-      </div>
-    </section>
-
+  <div class="status">
+    <span class="dot" id="deviceDot"></span>
+    ESP32：<span id="deviceStatus">不明</span>
   </div>
 
+  <div class="status">
+    <span class="dot" id="sensorDot"></span>
+    センサー：<span id="sensorStatus">不明</span>
+  </div>
+</div>
+
+<div class="grid">
+
+<section class="panel">
+  <h2>推定震度</h2>
+  <div class="intensity" id="intensity">--</div>
+  <div class="center">ESP32による参考推定値・公式震度ではありません</div>
+</section>
+
+<section class="panel">
+  <h2>加速度</h2>
+  <div class="values">
+    <div class="value">
+      <span>X軸</span>
+      <strong id="ax">--</strong>
+      <span class="unit">g</span>
+    </div>
+    <div class="value">
+      <span>Y軸</span>
+      <strong id="ay">--</strong>
+      <span class="unit">g</span>
+    </div>
+    <div class="value">
+      <span>Z軸</span>
+      <strong id="az">--</strong>
+      <span class="unit">g</span>
+    </div>
+    <div class="value">
+      <span>水平合成</span>
+      <strong id="horizontal">--</strong>
+      <span class="unit">g</span>
+    </div>
+    <div class="value">
+      <span>振動値</span>
+      <strong id="vibration">--</strong>
+      <span class="unit">g</span>
+    </div>
+    <div class="value">
+      <span>水平最大</span>
+      <strong id="peak">--</strong>
+      <span class="unit">g</span>
+    </div>
+  </div>
+</section>
+
+<section class="panel" style="grid-column:1/-1">
+  <h2>リアルタイム加速度波形</h2>
+  <canvas id="waveform"></canvas>
+  <div class="center" id="waveCount">波形データ待機中</div>
+</section>
+
+<section class="panel">
+  <h2>観測情報</h2>
+  <div class="info">
+    デバイス：<span id="deviceName">--</span><br>
+    バージョン：<span id="version">--</span><br>
+    受信データ数：<span id="packets">--</span><br>
+    稼働時間：<span id="uptime">--</span><br>
+    センサー間隔：<span id="interval">--</span><br>
+    最終更新：<span id="lastUpdate">--</span>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>通信情報</h2>
+  <div class="info">
+    データパス：/monitor/latest<br>
+    Firebase：Realtime Database<br>
+    認証：匿名認証<br>
+    最終通信：<span id="communication">未受信</span>
+    <div class="error" id="error"></div>
+  </div>
+</section>
+
+</div>
 </main>
 
-<footer>
-  TUM EARTHQUAKE MONITOR
-</footer>
+<footer>TUM EARTHQUAKE MONITOR</footer>
 
 <script>
 
-// ====================================
+// =====================================
 // Firebase設定
-// ====================================
+// =====================================
 
 const firebaseConfig = {
   apiKey: "AIzaSyBBlCwmIm9bOTucjCdnlCO5TkfZy1ylxzw",
@@ -301,171 +291,124 @@ const firebaseConfig = {
   appId: "1:594728930645:web:04f5d23c3503cfe982f3dc"
 };
 
-// ====================================
-// Firebase初期化
-// ====================================
+// =====================================
+// 表示処理
+// =====================================
 
-let database = null;
-
-const firebaseIndicator =
-  document.getElementById("firebaseIndicator");
-
-const setStatus = (id, indicator, text, state) => {
-  document.getElementById(id).textContent = text;
-  document.getElementById(indicator).className =
-    "indicator " + state;
-};
-
-function showError(message) {
-  document.getElementById("error").textContent = message;
+function status(id, text, state) {
+  document.getElementById(id + "Status").textContent = text;
+  document.getElementById(id + "Dot").className =
+    "dot " + state;
 }
 
-function formatValue(value, digits = 3) {
-  if (value === undefined || value === null ||
-      !Number.isFinite(Number(value))) {
-    return "--";
-  }
+function number(value) {
+  if (value === null || value === undefined ||
+      !Number.isFinite(Number(value))) return "--";
 
-  return Number(value).toFixed(digits);
+  return Number(value).toFixed(4);
 }
 
-function formatUptime(seconds) {
-  if (seconds === undefined || seconds === null) return "--";
+function uptime(ms) {
+  if (!Number.isFinite(Number(ms))) return "--";
 
-  seconds = Number(seconds);
+  let seconds = Math.floor(Number(ms) / 1000);
+  let hours = Math.floor(seconds / 3600);
+  let minutes = Math.floor((seconds % 3600) / 60);
+  let rest = seconds % 60;
 
-  if (!Number.isFinite(seconds)) return "--";
-
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-
-  return `${h}時間 ${m}分 ${s}秒`;
+  return `${hours}時間 ${minutes}分 ${rest}秒`;
 }
 
-// ====================================
-// 波形描画
-// ====================================
+// =====================================
+// 波形
+// =====================================
 
 const canvas = document.getElementById("waveform");
 const ctx = canvas.getContext("2d");
 
-function drawWaveform(data) {
+function drawWaveform(values) {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
+  const ratio = window.devicePixelRatio || 1;
 
-  if (canvas.width !== width * devicePixelRatio ||
-      canvas.height !== height * devicePixelRatio) {
-    canvas.width = width * devicePixelRatio;
-    canvas.height = height * devicePixelRatio;
-  }
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
 
-  ctx.setTransform(
-    devicePixelRatio, 0, 0,
-    devicePixelRatio, 0, 0
-  );
-
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, width, height);
 
   ctx.strokeStyle = "#344957";
-  ctx.lineWidth = 1;
-
   ctx.beginPath();
   ctx.moveTo(0, height / 2);
   ctx.lineTo(width, height / 2);
   ctx.stroke();
 
-  if (!Array.isArray(data) || data.length < 2) {
-    ctx.fillStyle = "#8da2b0";
-    ctx.font = "13px Arial";
-    ctx.fillText("波形データ待機中", 15, 25);
+  if (!Array.isArray(values) || values.length < 2) {
+    document.getElementById("waveCount").textContent =
+      "波形データ待機中";
     return;
   }
 
-  const values = data.map(v => {
-    if (typeof v === "number") return v;
+  const data = values.map(Number).filter(Number.isFinite);
 
-    if (v && typeof v === "object") {
-      return Number(v.horizontal ?? v.value ?? v.acceleration);
-    }
+  if (data.length < 2) return;
 
-    return NaN;
-  }).filter(Number.isFinite);
-
-  if (values.length < 2) return;
-
-  const max = Math.max(
-    Math.abs(Math.min(...values)),
-    Math.abs(Math.max(...values)),
-    0.001
-  );
+  const max = Math.max(...data.map(v => Math.abs(v)), 0.001);
 
   ctx.strokeStyle = "#38bdf8";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
 
-  values.forEach((value, index) => {
-    const x = index / (values.length - 1) * width;
+  data.forEach((value, index) => {
+    const x = index / (data.length - 1) * width;
     const y = height / 2 -
-      (value / max) * (height * 0.42);
+      (value / max) * height * 0.42;
 
-    if (index === 0) {
-      ctx.moveTo(x, y);
-    } else {
-      ctx.lineTo(x, y);
-    }
+    if (index === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
   });
 
   ctx.stroke();
+
+  document.getElementById("waveCount").textContent =
+    `表示点数：${data.length} 点`;
 }
 
-// ====================================
-// Firebaseデータ表示
-// ====================================
+// =====================================
+// Firebaseデータ受信
+// =====================================
 
 function updateDisplay(data) {
   if (!data) {
-    showError("Firebaseに観測データがありません。");
+    document.getElementById("error").textContent =
+      "観測データがありません。";
     return;
   }
 
-  const acceleration = data.acceleration || {};
-  const intensity = data.intensity || {};
+  const a = data.acceleration || {};
+  const i = data.intensity || {};
+  const w = data.waveform || {};
 
   document.getElementById("ax").textContent =
-    formatValue(acceleration.x);
+    number(a.x_g);
 
   document.getElementById("ay").textContent =
-    formatValue(acceleration.y);
+    number(a.y_g);
 
   document.getElementById("az").textContent =
-    formatValue(acceleration.z);
+    number(a.z_g);
 
   document.getElementById("horizontal").textContent =
-    formatValue(acceleration.horizontal);
+    number(a.horizontal_g);
 
   document.getElementById("vibration").textContent =
-    formatValue(acceleration.vibration);
+    number(a.vibration_g);
 
   document.getElementById("peak").textContent =
-    formatValue(acceleration.peak);
+    number(a.peak_horizontal_g);
 
   document.getElementById("intensity").textContent =
-    intensity.text ?? intensity.estimated ?? "--";
-
-  setStatus(
-    "deviceStatus",
-    "deviceIndicator",
-    data.connected === true ? "接続中" : "未接続",
-    data.connected === true ? "green" : "red"
-  );
-
-  setStatus(
-    "sensorStatus",
-    "sensorIndicator",
-    data.sensor_received === true ? "受信中" : "未受信",
-    data.sensor_received === true ? "green" : "red"
-  );
+    i.text ?? "--";
 
   document.getElementById("deviceName").textContent =
     data.device ?? "--";
@@ -477,12 +420,30 @@ function updateDisplay(data) {
     data.packet_count ?? "--";
 
   document.getElementById("uptime").textContent =
-    formatUptime(data.uptime);
+    uptime(data.uptime_ms);
 
   document.getElementById("interval").textContent =
     data.sensor_interval_ms == null
       ? "--"
       : data.sensor_interval_ms + " ms";
+
+  const deviceOnline =
+    data.connected === true;
+
+  const sensorOnline =
+    data.sensor_received === true;
+
+  status(
+    "device",
+    deviceOnline ? "接続中" : "未接続",
+    deviceOnline ? "green" : "red"
+  );
+
+  status(
+    "sensor",
+    sensorOnline ? "受信中" : "未受信",
+    sensorOnline ? "green" : "red"
+  );
 
   document.getElementById("lastUpdate").textContent =
     new Date().toLocaleString("ja-JP");
@@ -490,80 +451,52 @@ function updateDisplay(data) {
   document.getElementById("communication").textContent =
     "受信成功";
 
-  showError("");
+  document.getElementById("error").textContent = "";
 
-  drawWaveform(data.waveform);
+  drawWaveform(w.values);
 }
 
-// ====================================
-// 接続開始
-// ====================================
+// =====================================
+// Firebase接続
+// =====================================
 
 async function startFirebase() {
   try {
     firebase.initializeApp(firebaseConfig);
 
     const auth = firebase.auth();
-    database = firebase.database();
+    const db = firebase.database();
 
-    setStatus(
-      "firebaseStatus",
-      "firebaseIndicator",
-      "認証中",
-      "yellow"
-    );
+    status("firebase", "匿名認証中", "yellow");
 
     await auth.signInAnonymously();
 
-    setStatus(
-      "firebaseStatus",
-      "firebaseIndicator",
-      "接続中",
-      "green"
-    );
+    status("firebase", "接続中", "green");
 
-    database.ref("/monitor/latest").on(
+    db.ref("/monitor/latest").on(
       "value",
       snapshot => {
         updateDisplay(snapshot.val());
       },
       error => {
-        showError("データ読み込みエラー：" + error.message);
-        setStatus(
-          "firebaseStatus",
-          "firebaseIndicator",
-          "読み込み失敗",
-          "red"
-        );
+        status("firebase", "読み込み失敗", "red");
+        document.getElementById("error").textContent =
+          "Firebase読み込みエラー：" + error.message;
       }
     );
 
   } catch (error) {
-    setStatus(
-      "firebaseStatus",
-      "firebaseIndicator",
-      "接続失敗",
-      "red"
-    );
+    status("firebase", "接続失敗", "red");
 
-    showError("Firebaseエラー：" + error.message);
+    document.getElementById("error").textContent =
+      "Firebaseエラー：" + error.message;
+
     console.error(error);
   }
 }
 
-window.addEventListener("resize", () => {
-  if (database) {
-    database.ref("/monitor/latest").once("value")
-      .then(snapshot => {
-        const data = snapshot.val();
-        if (data) drawWaveform(data.waveform);
-      });
-  }
-});
-
 startFirebase();
 
 </script>
-
 </body>
 </html>
